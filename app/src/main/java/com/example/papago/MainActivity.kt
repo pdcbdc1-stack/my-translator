@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         langCard.addView(swapBtn)
         langCard.addView(targetSpinner)
 
-        // 3. 상태 & 다운로드 진행 카드
+        // 3. 상태 & 다운로드 진행 카드 (완료 시 자동 숨김)
         statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg("#FFFFFF", 16, "#E2E8F0")
@@ -223,7 +223,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 topMargin = dp(12)
-                bottomMargin = dp(12)
             }
         }
 
@@ -286,6 +285,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             background = roundBg("#FFFFFF", 20, "#E2E8F0")
             elevation = dp(2).toFloat()
             setPadding(dp(18), dp(16), dp(18), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(12)
+            }
         }
 
         inputLabel = TextView(this).apply {
@@ -498,6 +503,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             isModelReady = false
             translator?.close()
             translator = null
+            statusCard.visibility = View.VISIBLE
             statusCard.background = roundBg("#FEF3C7", 16, "#FCD34D")
             statusText.setTextColor(Color.parseColor("#92400E"))
             statusText.text = "서로 다른 언어를 선택해 주세요."
@@ -513,6 +519,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val targetLang = languageCodes[targetIndex]
         val pairName = "${languageNames[sourceIndex]} → ${languageNames[targetIndex]}"
 
+        statusCard.visibility = View.VISIBLE
         statusCard.background = roundBg("#EFF6FF", 16, "#BFDBFE")
         statusText.setTextColor(Color.parseColor("#1E40AF"))
         statusText.text = "$pairName 언어팩 확인·다운로드 중... (0초 경과)"
@@ -536,16 +543,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 if (currentToken != downloadToken) return@addOnSuccessListener
                 stopTimer()
                 isModelReady = true
-                statusCard.background = roundBg("#ECFDF5", 16, "#A7F3D0")
-                statusText.setTextColor(Color.parseColor("#065F46"))
-                statusText.text = "✓ $pairName 준비 완료 (오프라인 사용 가능)"
                 progressBar.visibility = View.GONE
                 statusBtnRow.visibility = View.GONE
+                statusCard.visibility = View.GONE
+                Toast.makeText(this, "✓ $pairName 준비 완료 (오프라인 사용 가능)", Toast.LENGTH_SHORT).show()
             }
             .addOnFailureListener { e ->
                 if (currentToken != downloadToken) return@addOnFailureListener
                 stopTimer()
                 isModelReady = false
+                statusCard.visibility = View.VISIBLE
                 statusCard.background = roundBg("#FEF2F2", 16, "#FECACA")
                 statusText.setTextColor(Color.parseColor("#991B1B"))
                 statusText.text = "다운로드 실패: ${e.localizedMessage ?: "네트워크를 확인해 주세요."}"
@@ -563,6 +570,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         translator?.close()
         translator = null
 
+        statusCard.visibility = View.VISIBLE
         statusCard.background = roundBg("#F8FAFC", 16, "#CBD5E1")
         statusText.setTextColor(Color.parseColor("#334155"))
         statusText.text = "언어팩 다운로드가 취소되었습니다."
