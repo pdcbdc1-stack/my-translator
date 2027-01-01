@@ -11,10 +11,12 @@ import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -30,17 +32,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var inputText: EditText
     private lateinit var resultText: TextView
     private lateinit var statusText: TextView
-    private lateinit var directionLabel: TextView
-    private lateinit var inputLangLabel: TextView
-    private lateinit var outputLangLabel: TextView
+    private lateinit var sourceSpinner: Spinner
+    private lateinit var targetSpinner: Spinner
 
     private var translator: Translator? = null
     private var tts: TextToSpeech? = null
-    private var isKoToZh = true
     private var isModelReady = false
 
+    private val languageNames = arrayOf("한국어", "중국어", "영어", "일본어")
+    private val languageCodes = arrayOf(
+        TranslateLanguage.KOREAN,
+        TranslateLanguage.CHINESE,
+        TranslateLanguage.ENGLISH,
+        TranslateLanguage.JAPANESE
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        super.onCreate(
+            savedInstanceState
+        )
         tts = TextToSpeech(this, this)
 
         val root = ScrollView(this).apply {
@@ -53,7 +63,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(dp(16), dp(24), dp(16), dp(24))
         }
 
-        // 상단 헤더 (번역 방향 전환)
+        // 상단 언어 선택 (스피너 2개)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -61,33 +71,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
 
-        directionLabel = TextView(this).apply {
-            text = "한국어  →  중국어"
-            textSize = 18f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#111827"))
+        sourceSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageNames)
+            setSelection(0) // 기본 한국어
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val switchBtn = Button(this).apply {
-            text = "전환 ⇄"
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = cardBg("#03C75A", 12)
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-            setOnClickListener {
-                isKoToZh = !isKoToZh
-                updateLanguageLabels()
-                setupTranslator()
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    setupTranslator()
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
             }
         }
 
-        header.addView(directionLabel)
-        header.addView(switchBtn)
+        val arrow = TextView(this).apply {
+            text = "⇄"
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#4B5563"))
+            setPadding(dp(8), 0, dp(8), 0)
+        }
+
+        targetSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, languageNames)
+            setSelection(1) // 기본 중국어
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    setupTranslator()
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            }
+        }
+
+        header.addView(sourceSpinner)
+        header.addView(arrow)
+        header.addView(targetSpinner)
 
         // 상태 표시줄
         statusText = TextView(this).apply {
-            text = "오프라인 언어팩 확인 중..."
+            text = "언어팩 준비 중..."
             textSize = 13f
             setTextColor(Color.parseColor("#4B5563"))
             setPadding(dp(4), dp(10), dp(4), dp(10))
@@ -100,15 +122,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(dp(16), dp(16), dp(16), dp(12))
         }
 
-        inputLangLabel = TextView(this).apply {
-            text = "한국어 (입력창 → 키보드 마이크로 말하기)"
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#03C75A"))
-        }
-
         inputText = EditText(this).apply {
-            hint = "번역할 문장을 입력하거나 키보드 마이크를 누르세요"
+            hint = "키보드 마이크로 말하거나 입력하세요"
             textSize = 17f
             minLines = 4
             gravity = Gravity.TOP or Gravity.START
@@ -129,10 +144,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             setTextColor(Color.parseColor("#374151"))
             background = cardBg("#E5E7EB", 10)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(40)
-            ).apply { marginEnd = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(8) }
             setOnClickListener {
                 inputText.text.clear()
                 resultText.text = ""
@@ -144,14 +156,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = cardBg("#03C75A", 10)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(40)
-            )
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40))
             setOnClickListener {
                 val text = inputText.text.toString().trim()
                 if (text.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "번역할 내용을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "내용을 입력해 주세요.", Toast.LENGTH_SHORT).show()
                 } else {
                     translateText(text)
                 }
@@ -160,7 +169,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         inputActions.addView(clearBtn)
         inputActions.addView(translateBtn)
-        inputCard.addView(inputLangLabel)
         inputCard.addView(inputText)
         inputCard.addView(inputActions)
 
@@ -176,15 +184,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setPadding(dp(16), dp(16), dp(16), dp(12))
         }
 
-        outputLangLabel = TextView(this).apply {
-            text = "중국어 번역 결과"
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.parseColor("#2563EB"))
-        }
-
         resultText = TextView(this).apply {
-            text = "여기에 번역 결과가 표시됩니다."
+            text = "번역 결과가 여기에 표시됩니다."
             textSize = 19f
             minLines = 3
             setTextColor(Color.parseColor("#111827"))
@@ -202,13 +203,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             setTextColor(Color.parseColor("#374151"))
             background = cardBg("#E5E7EB", 10)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(40)
-            ).apply { marginEnd = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(8) }
             setOnClickListener {
                 val translated = resultText.text.toString().trim()
-                if (translated.isNotEmpty() && translated != "여기에 번역 결과가 표시됩니다.") {
+                if (translated.isNotEmpty() && translated != "번역 결과가 여기에 표시됩니다.") {
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("translation", translated))
                     Toast.makeText(this@MainActivity, "복사되었습니다.", Toast.LENGTH_SHORT).show()
@@ -221,14 +219,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = cardBg("#2563EB", 10)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(40)
-            )
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40))
             setOnClickListener {
                 val translated = resultText.text.toString().trim()
-                if (translated.isNotEmpty() && translated != "여기에 번역 결과가 표시됩니다.") {
-                    tts?.language = if (isKoToZh) Locale.SIMPLIFIED_CHINESE else Locale.KOREAN
+                if (translated.isNotEmpty() && translated != "번역 결과가 여기에 표시됩니다.") {
+                    val targetLangIndex = targetSpinner.selectedItemPosition
+                    tts?.language = when (languageCodes[targetLangIndex]) {
+                        TranslateLanguage.CHINESE -> Locale.SIMPLIFIED_CHINESE
+                        TranslateLanguage.ENGLISH -> Locale.US
+                        TranslateLanguage.JAPANESE -> Locale.JAPANESE
+                        else -> Locale.KOREAN
+                    }
                     tts?.speak(translated, TextToSpeech.QUEUE_FLUSH, null, null)
                 }
             }
@@ -236,7 +237,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         outputActions.addView(copyBtn)
         outputActions.addView(speakBtn)
-        outputCard.addView(outputLangLabel)
         outputCard.addView(resultText)
         outputCard.addView(outputActions)
 
@@ -248,33 +248,29 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         root.addView(container)
         setContentView(root)
 
-        updateLanguageLabels()
         setupTranslator()
     }
 
-    private fun updateLanguageLabels() {
-        if (isKoToZh) {
-            directionLabel.text = "한국어  →  중국어"
-            inputLangLabel.text = "한국어 (입력창 → 키보드 마이크로 말하기)"
-            outputLangLabel.text = "중국어 번역 결과"
-        } else {
-            directionLabel.text = "중국어  →  한국어"
-            inputLangLabel.text = "중국어 (입력창 → 키보드 마이크로 말하기)"
-            outputLangLabel.text = "한국어 번역 결과"
-        }
-    }
-
     private fun setupTranslator() {
-        isModelReady = false
+        val sourceIndex = sourceSpinner.selectedItemPosition
+        val targetIndex = targetSpinner.selectedItemPosition
+
+        if (sourceIndex == targetIndex) {
+            statusText.text = "출력 언어를 다른 언어로 선택해 주세요."
+            translator?.close()
+            translator = null
+            return
+        }
+
         translator?.close()
 
-        val source = if (isKoToZh) TranslateLanguage.KOREAN else TranslateLanguage.CHINESE
-        val target = if (isKoToZh) TranslateLanguage.CHINESE else TranslateLanguage.KOREAN
-        statusText.text = "오프라인 언어팩 확인 중... (최초 1회 다운로드 필요)"
+        val sourceLang = languageCodes[sourceIndex]
+        val targetLang = languageCodes[targetIndex]
+        statusText.text = "${languageNames[sourceIndex]} → ${languageNames[targetIndex]} (준비 중...)"
 
         val options = TranslatorOptions.Builder()
-            .setSourceLanguage(source)
-            .setTargetLanguage(target)
+            .setSourceLanguage(sourceLang)
+            .setTargetLanguage(targetLang)
             .build()
 
         translator = Translation.getClient(options)
@@ -283,21 +279,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         translator?.downloadModelIfNeeded(conditions)
             ?.addOnSuccessListener {
                 isModelReady = true
-                statusText.text = "준비 완료 — 인터넷·VPN 없이 오프라인 번역 가능"
+                statusText.text = "${languageNames[sourceIndex]} → ${languageNames[targetIndex]} (준비 완료)"
             }
             ?.addOnFailureListener { e ->
                 isModelReady = false
-                statusText.text = "언어팩 다운로드 실패 (최초 1회 VPN/인터넷 연결 후 앱을 다시 여세요): ${e.localizedMessage}"
+                statusText.text = "언어팩 다운로드 실패: ${e.localizedMessage}"
             }
     }
 
     private fun translateText(text: String) {
-        if (!isModelReady) {
-            Toast.makeText(this, "언어팩이 아직 준비되지 않았습니다.", Toast.LENGTH_SHORT).show()
-            setupTranslator()
+        val translatorObj = translator
+        if (translatorObj == null) {
+            Toast.makeText(this, "번역기가 준비되지 않았습니다.", Toast.LENGTH_SHORT).show()
             return
         }
-        translator?.translate(text)
+
+        translatorObj.translate(text)
             ?.addOnSuccessListener { translated ->
                 resultText.text = translated
             }
